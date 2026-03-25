@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AquaBot — La Hidrosfera</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #020d18;
+    --surface: #061a2e;
+    --surface2: #0a2540;
+    --accent: #00c6ff;
+    --accent2: #0072ff;
+    --text: #e8f4ff;
+    --text-muted: #6a9abf;
+    --error-bg: #1a0a0a;
+    --error-border: #ff4444;
+    --error-text: #ff8888;
+    --bot-bg: #071e33;
+    --user-bg: linear-gradient(135deg, #0072ff, #00c6ff);
+    --radius: 16px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 0%, rgba(0,114,255,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 100%, rgba(0,198,255,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Wave animation at bottom */
+  .waves {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 80px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+    overflow: hidden;
+  }
+  .waves svg { width: 200%; animation: wave 8s linear infinite; }
+  @keyframes wave {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 720px;
+    padding: 0 1rem 6rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  header {
+    padding: 2rem 0 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid rgba(0,198,255,0.12);
+    margin-bottom: 1.5rem;
+  }
+  .logo {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, #0072ff, #00c6ff);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    box-shadow: 0 0 20px rgba(0,198,255,0.3);
+    flex-shrink: 0;
+  }
+  .logo-text h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+  .logo-text p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .status-dot {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #00e676;
+    box-shadow: 0 0 8px #00e676;
+    animation: pulse-dot 2s ease infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Chat */
+  #chat-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 320px;
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 1rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0,198,255,0.2) transparent;
+  }
+  #chat-box::-webkit-scrollbar { width: 4px; }
+  #chat-box::-webkit-scrollbar-thumb { background: rgba(0,198,255,0.2); border-radius: 2px; }
+
+  .msg {
+    max-width: 80%;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    font-size: 14.5px;
+    line-height: 1.65;
+    animation: fadeUp 0.3s ease;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg.bot {
+    background: var(--bot-bg);
+    border: 1px solid rgba(0,198,255,0.15);
+    color: var(--text);
+    align-self: flex-start;
+    border-radius: 4px var(--radius) var(--radius) var(--radius);
+  }
+  .msg.user {
+    background: linear-gradient(135deg, #0072ff, #00c6ff);
+    color: #001a3d;
+    align-self: flex-end;
+    font-weight: 500;
+    border-radius: var(--radius) 4px var(--radius) var(--radius);
+  }
+  .msg.error {
+    background: var(--error-bg);
+    border: 1px solid rgba(255,68,68,0.3);
+    color: var(--error-text);
+    align-self: flex-start;
+    border-radius: 4px var(--radius) var(--radius) var(--radius);
+  }
+  .msg-label {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.5px;
+    margin-bottom: 3px;
+    opacity: 0.5;
+  }
+  .bot .msg-label { color: var(--accent); }
+  .user .msg-label { color: #001a3d; }
+
+  /* Input area */
+  .input-area {
+    background: var(--surface);
+    border: 1px solid rgba(0,198,255,0.15);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    transition: border-color 0.2s;
+  }
+  .input-area:focus-within { border-color: rgba(0,198,255,0.4); }
+  #user-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    resize: none;
+  }
+  #user-input::placeholder { color: var(--text-muted); }
+  #send-btn {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #0072ff, #00c6ff);
+    color: #001a3d;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  #send-btn:hover { transform: scale(1.05); box-shadow: 0 0 14px rgba(0,198,255,0.4); }
+  #send-btn:active { transform: scale(0.95); }
+  #send-btn:disabled { opacity: 0.4; transform: none; cursor: not-allowed; }
+
+  /* Quiz button */
+  #quiz-btn {
+    width: 100%; margin-top: 10px;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(0,198,255,0.25);
+    background: transparent;
+    color: var(--accent);
+    font-size: 14px; font-weight: 500;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.3px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  #quiz-btn:hover { background: rgba(0,198,255,0.08); border-color: rgba(0,198,255,0.5); }
+
+  /* Quiz section */
+  #quiz-section {
+    display: none;
+    margin-top: 1.25rem;
+    background: var(--surface);
+    border: 1px solid rgba(0,198,255,0.15);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    animation: fadeUp 0.3s ease;
+  }
+  #quiz-section h3 {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    color: var(--accent);
+    margin-bottom: 1.25rem;
+    letter-spacing: 0.5px;
+  }
+  .quiz-q { margin-bottom: 1.5rem; }
+  .quiz-q p {
+    font-size: 14px; font-weight: 500;
+    color: var(--text);
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+  .quiz-option {
+    display: block; width: 100%;
+    text-align: left;
+    padding: 9px 14px; margin-bottom: 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(0,198,255,0.15);
+    background: rgba(0,198,255,0.04);
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .quiz-option:hover:not(:disabled) { background: rgba(0,198,255,0.1); border-color: rgba(0,198,255,0.3); }
+  .quiz-option.correct { background: rgba(0,230,118,0.12) !important; border-color: rgba(0,230,118,0.4) !important; color: #00e676 !important; }
+  .quiz-option.wrong { background: rgba(255,68,68,0.1) !important; border-color: rgba(255,68,68,0.3) !important; color: #ff6b6b !important; }
+  #quiz-score {
+    font-size: 15px; font-weight: 500;
+    color: var(--text); margin-top: 1rem;
+    padding: 12px 16px;
+    background: rgba(0,198,255,0.08);
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(0,198,255,0.2);
+    display: none;
+  }
+  #retry-btn {
+    margin-top: 10px; padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(0,198,255,0.25);
+    background: transparent;
+    color: var(--accent); font-size: 13px;
+    cursor: pointer; display: none;
+    font-family: 'DM Sans', sans-serif;
+    transition: background 0.2s;
+  }
+  #retry-btn:hover { background: rgba(0,198,255,0.08); }
+
+  /* API key modal */
+  #api-modal {
+    position: fixed; inset: 0;
+    background: rgba(2,13,24,0.92);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 1rem;
+  }
+  .modal-box {
+    background: var(--surface2);
+    border: 1px solid rgba(0,198,255,0.2);
+    border-radius: var(--radius);
+    padding: 2rem;
+    max-width: 440px; width: 100%;
+    animation: fadeUp 0.3s ease;
+  }
+  .modal-box h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 17px; font-weight: 700;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  .modal-box p { font-size: 13.5px; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.6; }
+  .modal-box p a { color: var(--accent); text-decoration: none; }
+  .modal-box input {
+    width: 100%; padding: 11px 14px;
+    background: var(--surface);
+    border: 1px solid rgba(0,198,255,0.2);
+    border-radius: var(--radius-sm);
+    color: var(--text); font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none; margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .modal-box input:focus { border-color: rgba(0,198,255,0.5); }
+  .modal-box button {
+    width: 100%; padding: 12px;
+    background: linear-gradient(135deg, #0072ff, #00c6ff);
+    border: none; border-radius: var(--radius-sm);
+    color: #001a3d; font-size: 14px; font-weight: 500;
+    cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: opacity 0.2s;
+  }
+  .modal-box button:hover { opacity: 0.9; }
+  .note {
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<!-- API Key Modal -->
+<div id="api-modal">
+  <div class="modal-box">
+    <h2>🌊 AquaBot</h2>
+    <p>Para usar AquaBot necesitas una API key de Anthropic. Puedes obtenerla gratis en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>. Tu clave se guarda solo en tu navegador.</p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+    <button onclick="saveKey()">Ingresar al AquaBot</button>
+    <p class="note">🔒 La clave se guarda en localStorage y nunca se envía a ningún servidor externo.</p>
+  </div>
+</div>
+
+<div class="container">
+  <header>
+    <div class="logo">🌊</div>
+    <div class="logo-text">
+      <h1>AquaBot</h1>
+      <p>Experto en la Hidrosfera</p>
+    </div>
+    <div class="status-dot">
+      <div class="dot"></div>
+      <span>Online</span>
+    </div>
+  </header>
+
+  <div id="chat-box">
+    <div class="msg bot">
+      <div class="msg-label">AQUABOT</div>
+      ¡Hola! Soy <strong>AquaBot</strong>, tu asistente especializado en la <strong>hidrosfera</strong> 🌊<br><br>
+      Puedes preguntarme sobre océanos, ríos, glaciares, el ciclo del agua, mareas, acuíferos, salinidad, corrientes oceánicas y todo lo relacionado con el agua en la Tierra.<br><br>
+      ¿Qué quieres aprender hoy?
+    </div>
+  </div>
+
+  <div class="input-area">
+    <input id="user-input" type="text" placeholder="Pregunta sobre la hidrosfera..." autocomplete="off"/>
+    <button id="send-btn" onclick="sendMessage()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+    </button>
+  </div>
+
+  <button id="quiz-btn" onclick="toggleQuiz()">📝 Iniciar mini quiz sobre la hidrosfera</button>
+
+  <div id="quiz-section">
+    <h3>// MINI QUIZ — HIDROSFERA</h3>
+    <div id="quiz-questions"></div>
+    <div id="quiz-score"></div>
+    <button id="retry-btn" onclick="buildQuiz()">↺ Reintentar quiz</button>
+  </div>
+</div>
+
+<!-- Waves decoration -->
+<div class="waves">
+  <svg viewBox="0 0 1440 80" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,40 C180,80 360,0 540,40 C720,80 900,0 1080,40 C1260,80 1350,20 1440,40 L1440,80 L0,80 Z" fill="#00c6ff"/>
+    <path d="M1440,40 C1260,80 1080,0 900,40 C720,80 540,0 360,40 C180,80 90,20 0,40 L0,80 L1440,80 Z" fill="#0072ff" opacity="0.5"/>
+  </svg>
+</div>
+
+<script>
+const SYSTEM_PROMPT = `Eres AquaBot, un asistente educativo especializado EXCLUSIVAMENTE en la hidrosfera.
+Solo puedes responder preguntas relacionadas con: océanos, mares, ríos, lagos, glaciares, agua subterránea, ciclo hidrológico/del agua, mareas, corrientes oceánicas, salinidad, iceberg, agua dulce, agua salada, precipitaciones, evaporación, condensación, humedad, acuíferos, cuencas hidrográficas, tsunamis, escorrentía, aguas superficiales y todo lo relacionado con el agua en el planeta Tierra.
+
+Si la pregunta NO está relacionada con la hidrosfera, responde ÚNICAMENTE con este mensaje exacto:
+"⚠️ ERROR: Solo puedo responder preguntas sobre la hidrosfera. Por favor, pregúntame sobre océanos, ríos, glaciares, el ciclo del agua u otros temas del agua en la Tierra."
+
+Responde siempre en español, de forma clara y educativa. Máximo 160 palabras. No uses asteriscos para negrita.`;
+
+const quizData = [
+  { q: "¿Qué porcentaje aproximado del agua de la Tierra es agua dulce?", options: ["3%","30%","50%","70%"], answer: 0 },
+  { q: "¿Cómo se llama el proceso por el cual el agua líquida pasa a estado gaseoso?", options: ["Condensación","Precipitación","Evaporación","Infiltración"], answer: 2 },
+  { q: "¿Cuál es el océano más grande del mundo?", options: ["Atlántico","Índico","Ártico","Pacífico"], answer: 3 },
+  { q: "¿Qué es un acuífero?", options: ["Un tipo de nube","Agua almacenada bajo tierra","Una corriente oceánica","Un tipo de glaciar"], answer: 1 },
+  { q: "¿Qué proceso ocurre cuando el vapor de agua se convierte en líquido?", options: ["Evaporación","Fusión","Condensación","Sublimación"], answer: 2 },
+  { q: "¿Dónde se encuentra la mayor cantidad de agua dulce del planeta?", options: ["Ríos","Lagos","Glaciares y casquetes polares","Agua subterránea"], answer: 2 },
+];
+
+let history = [];
+let quizAnswered = [];
+let quizScore = 0;
+let apiKey = '';
+
+function saveKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    alert('La API key debe comenzar con sk-ant-');
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('aquabot_key', val);
+  document.getElementById('api-modal').style.display = 'none';
+}
+
+function loadKey() {
+  const stored = localStorage.getItem('aquabot_key');
+  if (stored) {
+    apiKey = stored;
+    document.getElementById('api-modal').style.display = 'none';
+  }
+}
+
+const chatBox = document.getElementById('chat-box');
+const userInput = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+
+function addMsg(html, type) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + type;
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = type === 'user' ? 'TÚ' : 'AQUABOT';
+  div.appendChild(label);
+  const content = document.createElement('div');
+  content.innerHTML = html;
+  div.appendChild(content);
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return content;
+}
+
+async function sendMessage() {
+  const text = userInput.value.trim();
+  if (!text || !apiKey) return;
+  userInput.value = '';
+  addMsg(text, 'user');
+  history.push({ role: 'user', content: text });
+
+  sendBtn.disabled = true;
+  const botContent = addMsg('<em style="opacity:0.5;font-size:13px;">Analizando tu pregunta...</em>', 'bot');
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: history
+      })
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+    const reply = data.content.map(b => b.text || '').join('');
+    history.push({ role: 'assistant', content: reply });
+    const isError = reply.startsWith('⚠️ ERROR');
+    botContent.closest('.msg').className = 'msg ' + (isError ? 'error' : 'bot');
+    botContent.innerHTML = reply;
+  } catch(e) {
+    botContent.closest('.msg').className = 'msg error';
+    botContent.innerHTML = 'Error de conexión o API key inválida. <span style="font-size:12px;opacity:0.7;">Recarga la página para cambiar la clave.</span>';
+  }
+  sendBtn.disabled = false;
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+userInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+
+function toggleQuiz() {
+  const qs = document.getElementById('quiz-section');
+  if (qs.style.display === 'none' || qs.style.display === '') {
+    qs.style.display = 'block';
+    buildQuiz();
+    qs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    qs.style.display = 'none';
+  }
+}
+
+function buildQuiz() {
+  const qDiv = document.getElementById('quiz-questions');
+  qDiv.innerHTML = '';
+  quizAnswered = new Array(quizData.length).fill(false);
+  quizScore = 0;
+  document.getElementById('quiz-score').style.display = 'none';
+  document.getElementById('retry-btn').style.display = 'none';
+
+  quizData.forEach((item, qi) => {
+    const block = document.createElement('div');
+    block.className = 'quiz-q';
+    block.innerHTML = `<p>${qi+1}. ${item.q}</p>`;
+    item.options.forEach((opt, oi) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-option';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => {
+        if (quizAnswered[qi]) return;
+        quizAnswered[qi] = true;
+        block.querySelectorAll('.quiz-option').forEach((b, bi) => {
+          b.disabled = true;
+          if (bi === item.answer) b.classList.add('correct');
+          else if (bi === oi) b.classList.add('wrong');
+        });
+        if (oi === item.answer) quizScore++;
+        if (quizAnswered.every(Boolean)) showScore();
+      });
+      block.appendChild(btn);
+    });
+    qDiv.appendChild(block);
+  });
+}
+
+function showScore() {
+  const pct = Math.round((quizScore / quizData.length) * 100);
+  const emoji = pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '📚';
+  const msg = pct >= 80 ? '¡Excelente dominio de la hidrosfera!' : pct >= 50 ? 'Buen intento, ¡sigue aprendiendo!' : '¡Sigue estudiando la hidrosfera!';
+  const scoreDiv = document.getElementById('quiz-score');
+  scoreDiv.style.display = 'block';
+  scoreDiv.innerHTML = `${emoji} <strong>${quizScore} / ${quizData.length} correctas (${pct}%)</strong> — ${msg}`;
+  document.getElementById('retry-btn').style.display = 'inline-block';
+}
+
+loadKey();
+</script>
+</body>
+</html>
